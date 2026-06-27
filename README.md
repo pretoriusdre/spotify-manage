@@ -35,19 +35,41 @@ Copy `.env sample` to `.env` and fill in the values.
 | `SPOTIFY_DATABASE_PATH` | Path to the SQLite database (defaults to `spotify-database.db` in cwd) |
 | `SPOTIFY_DB_N_TRACKS` | Number of tracks to add per stew run (prompts if unset) |
 | `SPOTIFY_DB_RETAIN_TRACKS` | Tracks to keep from the previous stew run (default: 1) |
-| `NTFY_TOPIC` | [ntfy.sh](https://ntfy.sh) topic for failure push notifications |
+| `NTFY_TOPIC` | [ntfy.sh](https://ntfy.sh) topic for push notifications (failures + reauth warnings) |
+| `SPOTIFY_REAUTH_WARN_DAYS` | Warn once the refresh token is this many days old (default: 150) |
 
-The `.env` file, `.cache` (OAuth token), and `spotify-database.db` are gitignored and must never be committed.
+The `.env` file, `.cache` (OAuth token), `.cache_meta.json`, and `spotify-database.db` are gitignored and must never be committed.
 
 ## Setup
 
 ```bash
 uv sync
 # copy and fill in .env
-python randomise_tracks.py
+python authorize.py
 ```
 
-First run will open a browser for Spotify OAuth. The token is cached in `.cache`.
+`authorize.py` opens a browser for Spotify OAuth, caches the token in `.cache`, and records the authorization time in `.cache_meta.json`. After that you can run `python randomise_tracks.py` for the interactive menu.
+
+## Authentication & token refresh
+
+The access token (1 hour) is **refreshed automatically** by spotipy on every run using the refresh token stored in `.cache` — no action needed day to day. See Spotify's [refreshing tokens](https://developer.spotify.com/documentation/web-api/tutorials/refreshing-tokens) tutorial.
+
+The **refresh token** itself lasts ~6 months and is *not* extended by refreshing, so it must be renewed periodically:
+
+- **Proactive warning:** once the token is older than `SPOTIFY_REAUTH_WARN_DAYS` (default 150), each run sends a "reauthorize soon" ntfy push.
+- **Fail-loud, never hang:** on a headless box, if `.cache` is missing or the refresh token is rejected, `run_stew.py` exits non-zero (via `ReauthRequired`) so `run_stew.sh` fires an ntfy failure alert — it will not silently block on an interactive prompt.
+
+**To reauthorize** (when warned, or after `invalid_grant`): run `python authorize.py` **locally**, then copy the refreshed credentials to the Pi:
+
+```bash
+scp .cache .cache_meta.json root@raspberrypi:/root/spotify-manage/
+```
+
+**To verify auth** without a browser (works even without Premium — calls `GET /me`):
+
+```bash
+python authorize.py --check
+```
 
 ## Raspberry Pi deployment
 
@@ -72,6 +94,7 @@ Copy the following files from your local machine (these are not in the repo):
 ```
 .env
 .cache
+.cache_meta.json
 spotify-database.db
 ```
 
@@ -87,6 +110,6 @@ Update `SPOTIFY_DATABASE_PATH` in the Pi's `.env` to an absolute path, e.g. `/ro
 ssh root@raspberrypi "cd ~/spotify-manage && git pull"
 ```
 
-**Failure notifications:** Install the [ntfy app](https://ntfy.sh) on your phone and subscribe to your `NTFY_TOPIC`. The Pi posts to `https://ntfy.sh/<topic>` on any non-zero exit.
+**Failure notifications:** Install the [ntfy app](https://ntfy.sh) on your phone and subscribe to your `NTFY_TOPIC`. The Pi posts to `https://ntfy.sh/<topic>` on any non-zero exit, and Python posts a "reauthorize soon" warning as the refresh token nears its ~6-month limit.
 
-If the OAuth token ever expires, re-run the script locally to refresh `.cache`, then re-copy it to the Pi.
+If the refresh token expires (or you get a reauth warning), run `python authorize.py` locally and re-copy `.cache` + `.cache_meta.json` to the Pi (see [Authentication & token refresh](#authentication--token-refresh)).

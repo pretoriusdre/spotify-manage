@@ -38,6 +38,11 @@ SPOTIFY_DB_N_TRACKS=30
 # Number of existing tracks to retain when refreshing the database playlist (optional, defaults to 1)
 SPOTIFY_DB_RETAIN_TRACKS=1
 
-# ntfy.sh topic for failure notifications (pick something unguessable, e.g. spotify-stew-xk7r2p)
-# Subscribe to this topic in the ntfy app on your phone.
+# ntfy.sh topic for notifications (pick something unguessable, e.g. spotify-stew-xk7r2p)
+# Subscribe to this topic in the ntfy app on your phone. Used by run_stew.sh for
+# failure alerts and by Python for the proactive "reauthorize soon" warning.
 NTFY_TOPIC=spotify-stew-xxxxxxxxxxxx
+
+# Warn (via ntfy) once the refresh token is this many days old. Refresh tokens
+# last ~6 months (~180 days); 150 leaves time to reauthorize. (optional)
+SPOTIFY_REAUTH_WARN_DAYS=150

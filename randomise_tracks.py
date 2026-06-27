@@ -1,13 +1,12 @@
 import os
 import random
-import spotipy
-from spotipy.oauth2 import SpotifyOAuth
 from dotenv import load_dotenv
 import pandas as pd
 import json
 from pathlib import Path
 
 from spotify_database import SpotifyDatabaseWrapper
+from spotify_auth import get_spotify_client
 
 load_dotenv()
 
@@ -24,21 +23,15 @@ SPOTIFY_DB_RETAIN_TRACKS         = os.environ.get('SPOTIFY_DB_RETAIN_TRACKS')
 SPOTIFY_LEFTOVER_STEW_PLAYLIST_ID = os.environ.get('SPOTIFY_LEFTOVER_INFINITE_STEW_PLAYLIST_ID')
 
 # Other constants
-SPOTIFY_SCOPE = 'user-library-read playlist-modify-public playlist-modify-private user-library-modify'
 CHUNK_SIZE = 100
 
 # Class to randomise spotify playlists and do other things also
 class SpotifyManager:
     """Randomise spotify playlists"""
-    def __init__(self):
-        self.sp = spotipy.Spotify(
-            auth_manager=SpotifyOAuth(
-                client_id=SPOTIFY_CLIENT_ID,
-                client_secret=SPOTIFY_CLIENT_SECRET,
-                redirect_uri=SPOTIFY_REDIRECT_URI,
-                scope=SPOTIFY_SCOPE,
-            )
-        )
+    def __init__(self, sp=None):
+        # Dependency-inject the client so run_stew.py can supply a non-interactive
+        # one. Default to an interactive client for manual/menu use.
+        self.sp = sp or get_spotify_client(interactive=True)
         self.output_directory = Path('output_files')
 
     def get_liked_tracks(self):

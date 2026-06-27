@@ -54,6 +54,7 @@ htmlcov/
 .coverage
 .coverage.*
 .cache
+.cache_meta.json
 nosetests.xml
 coverage.xml
 *.cover
