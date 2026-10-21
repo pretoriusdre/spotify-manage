@@ -12,7 +12,6 @@ account.
 """
 
 import argparse
-import socket
 
 from dotenv import load_dotenv
 
@@ -63,13 +62,16 @@ def check() -> int:
 
 
 def authorize() -> int:
+    # Always run a fresh browser flow: reusing .cache would either crash on a
+    # dead refresh token or keep the old one while record_authorization() resets
+    # the expiry clock.
+    CACHE_PATH.unlink(missing_ok=True)
     sp = get_spotify_client(interactive=True)
     _print_profile(sp)
     record_authorization()
     print(f'\nWrote {CACHE_PATH} and {META_PATH}.')
     print('Copy both to the Pi, e.g.:')
-    print(f'    scp .cache .cache_meta.json root@{socket.gethostname()}:'
-          '/root/spotify-manage/')
+    print('    scp .cache .cache_meta.json root@raspberrypi:/root/spotify-manage/')
     return 0
 
 
