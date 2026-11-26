@@ -38,6 +38,18 @@ META_PATH = _BASE_DIR / '.cache_meta.json'
 DEFAULT_WARN_DAYS = 150
 
 
+# spotipy defaults (5s timeout, 3 retries, 0.3 backoff) were too tight for
+# Spotify's occasional flakiness: a single slow page or a short burst of 503s
+# killed the whole unattended run (2026-11-25/26). Backoff 1.0 waits roughly
+# 0, 2, 4, 8, 16, 32s between attempts (~1 min total).
+_CLIENT_KWARGS = dict(
+    requests_timeout=20,
+    retries=6,
+    status_retries=6,
+    backoff_factor=1.0,
+)
+
+
 class ReauthRequired(Exception):
     """Raised when interactive reauthorization is needed and cannot be done here.
 
@@ -70,7 +82,7 @@ def get_spotify_client(interactive: bool = False) -> spotipy.Spotify:
 
     if interactive:
         # Let spotipy run the browser flow / refresh as needed.
-        return spotipy.Spotify(auth_manager=auth_manager)
+        return spotipy.Spotify(auth_manager=auth_manager, **_CLIENT_KWARGS)
 
     token_info = auth_manager.cache_handler.get_cached_token()
     if not token_info:
@@ -94,7 +106,7 @@ def get_spotify_client(interactive: bool = False) -> spotipy.Spotify:
             'locally and recopy .cache to this machine.'
         )
 
-    return spotipy.Spotify(auth_manager=auth_manager)
+    return spotipy.Spotify(auth_manager=auth_manager, **_CLIENT_KWARGS)
 
 
 def record_authorization(now: datetime | None = None) -> None:

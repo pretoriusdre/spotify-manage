@@ -16,6 +16,15 @@ cd "$REPO_DIR"
 EXIT_CODE=0
 "$PYTHON" run_stew.py || EXIT_CODE=$?
 if [ "$EXIT_CODE" -ne 0 ]; then
+    # Spotify API hiccups (503s, timeouts) are usually gone a few minutes later,
+    # so try once more before alerting. Note: a retry re-runs every step,
+    # so the stew may get cooked twice that day.
+    echo "--- $(date '+%Y-%m-%d %H:%M:%S') FAILED ($EXIT_CODE), retrying in 10 min ---"
+    sleep 600
+    EXIT_CODE=0
+    "$PYTHON" run_stew.py || EXIT_CODE=$?
+fi
+if [ "$EXIT_CODE" -ne 0 ]; then
     curl -s \
         -H "Title: spotify-manage failed" \
         -H "Priority: high" \
